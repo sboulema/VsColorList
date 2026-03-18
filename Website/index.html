@@ -27,10 +27,6 @@
           <a class="navbar-item" href="/">
             VS2022
           </a>
-
-          <a class="navbar-item" href="vs2017.html">
-            VS2017
-          </a>
         </div>
 
         <div class="navbar-end">
@@ -73,7 +69,14 @@
 
     <script>
       var rgbColorFormatter = function (cell) {
-        cell.getElement().style.backgroundColor = this.sanitizeHTML(`rgb(${cell.getValue()})`);
+        var cellValue = cell.getValue();
+
+        if (cellValue == "0, 0, 0, 0") {
+          cell.getElement().style.background = "repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 0 / 20px 22px";
+        } else {
+          cell.getElement().style.backgroundColor = this.sanitizeHTML(`rgb(${cell.getValue()})`);
+        }
+
 	      return "";
       }
 
