@@ -94,6 +94,7 @@
     <Compile Include="Helpers\ColorListHelper.cs" />
     <Compile Include="Helpers\ExcelHelper.cs" />
     <Compile Include="Helpers\SettingsHelper.cs" />
+    <Compile Include="Helpers\ThemeColorExtractor.cs" />
     <Compile Include="Models\ColorItem.cs" />
     <Compile Include="VsColorListCommand.cs" />
     <Compile Include="VsColorListPackage.cs" />
