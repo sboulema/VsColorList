@@ -1,14 +1,20 @@
 <Project Sdk="Microsoft.VisualStudio.Sdk.Build/18.11.1098">
-  <PropertyGroup>
-    <TargetFrameworks>vs17_14;vs18_12</TargetFrameworks>
-    <ExtensionType>VSSDK+VisualStudio.Extensibility</ExtensionType>
-    <GeneratePkgDefFile>false</GeneratePkgDefFile>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
-    <LangVersion>latest</LangVersion>
-    <RootNamespace>VsColorList</RootNamespace>
-    <AssemblyName>VsColorList</AssemblyName>
-  </PropertyGroup>
-  <ItemGroup>
-    <PackageReference Include="ClosedXML" Version="0.104.2" />
-  </ItemGroup>
+	<PropertyGroup>
+		<TargetFrameworks>vs17_14;vs18_11</TargetFrameworks>
+		<ExtensionType>VSSDK+VisualStudio.Extensibility</ExtensionType>
+		<GeneratePkgDefFile>false</GeneratePkgDefFile>
+		<GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+		<LangVersion>latest</LangVersion>
+		<RootNamespace>VsColorList</RootNamespace>
+		<AssemblyName>VsColorList</AssemblyName>
+	</PropertyGroup>
+	<ItemGroup>
+		<Reference Include="Microsoft.VisualStudio.Interop">
+			<HintPath>$(DevEnvDir)PublicAssemblies\Microsoft.VisualStudio.Interop.dll</HintPath>
+			<Private>false</Private>
+		</Reference>
+	</ItemGroup>
+	<ItemGroup>
+		<PackageReference Include="ClosedXML" Version="0.104.2" />
+	</ItemGroup>
 </Project>
