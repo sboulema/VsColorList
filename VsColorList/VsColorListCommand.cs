@@ -1,5 +1,4 @@
-﻿using System.IO;
-using System.Linq;
+using System.IO;
 using System.Threading.Tasks;
 using Community.VisualStudio.Toolkit;
 using Microsoft.VisualStudio.Shell;
@@ -13,63 +12,14 @@ namespace VsColorList
     {
         protected override async Task ExecuteAsync(OleMenuCmdEventArgs e)
         {
-            var tempBackupPath = await SettingsHelper.Export();
+            await VS.StatusBar.ShowProgressAsync("Getting colors for all Visual Studio themes", 1, 2);
 
-            // Light
-            await VS.StatusBar.ShowProgressAsync("Getting Light theme colors", 1, 5);
-            await SettingsHelper.Import("Light.vssettings");
-            var lightVsBrushList = ColorListHelper.GetVsBrushColorList("light");
-            var lightVsColorList = ColorListHelper.GetVsColorList("light");
-            var lightEnvironmentColorList = ColorListHelper.GetEnvironmentColorList("light");
-            var lightClassificationList = await ColorListHelper.GetClassificationColorList("light");
+            var colors = ThemeColorExtractor.GetAllThemeColors();
 
-            // Dark
-            await VS.StatusBar.ShowProgressAsync("Getting Dark theme colors", 2, 5);
-            await SettingsHelper.Import("Dark.vssettings");
-            var darkVsBrushList = ColorListHelper.GetVsBrushColorList("dark");
-            var darkVsColorList = ColorListHelper.GetVsColorList("dark");
-            var darkEnvironmentColorList = ColorListHelper.GetEnvironmentColorList("dark");
-            var darkClassificationList = await ColorListHelper.GetClassificationColorList("dark");
+            await VS.StatusBar.ShowProgressAsync("Writing colors to Excel and JSON", 2, 2);
 
-            // Blue
-            await VS.StatusBar.ShowProgressAsync("Getting Blue theme colors", 3, 5);
-            await SettingsHelper.Import("Blue.vssettings");
-            var blueVsBrushList = ColorListHelper.GetVsBrushColorList("blue");
-            var blueVsColorList = ColorListHelper.GetVsColorList("blue");
-            var blueEnvironmentColorList = ColorListHelper.GetEnvironmentColorList("blue");
-            var blueClassificationList = await ColorListHelper.GetClassificationColorList("blue");
-
-            await SettingsHelper.Import(tempBackupPath);
-
-            // VS Brushes
-            var vsBrushesList = ColorListHelper
-                .CombineColorLists(lightVsBrushList, darkVsBrushList, blueVsBrushList);
-
-            // VS Colors
-            var vsColorsList = ColorListHelper
-                .CombineColorLists(lightVsColorList, darkVsColorList, blueVsColorList);
-
-            // Environment Colors
-            var environmentColorsList = ColorListHelper
-                .CombineColorLists(lightEnvironmentColorList, darkEnvironmentColorList, blueEnvironmentColorList);
-
-            // Classification Colors
-            var classificationColorsList = ColorListHelper
-                .CombineColorLists(lightClassificationList, darkClassificationList, blueClassificationList);
-
-            // Write to Excel
-            await VS.StatusBar.ShowProgressAsync("Writing colors to Excel file", 4, 5);
-            var filePath = ExcelHelper
-                .WriteToExcel(vsBrushesList, vsColorsList, environmentColorsList, classificationColorsList);
-
-            // Write to JSON
-            await VS.StatusBar.ShowProgressAsync("Writing colors to JSON file", 5, 5);
-            var json = JsonConvert
-                .SerializeObject(
-                    vsBrushesList
-                        .Concat(vsColorsList)
-                        .Concat(environmentColorsList)
-                        .Concat(classificationColorsList));
+            var filePath = ExcelHelper.WriteToExcel(colors);
+            var json = JsonConvert.SerializeObject(colors, Formatting.Indented);
             File.WriteAllText(Path.ChangeExtension(filePath, "json"), json);
 
             await VS.MessageBox.ShowAsync(filePath);
