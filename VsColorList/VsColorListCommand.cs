@@ -1,28 +1,56 @@
 using System.IO;
+using System.Threading;
 using System.Threading.Tasks;
-using Community.VisualStudio.Toolkit;
-using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Extensibility;
+using Microsoft.VisualStudio.Extensibility.Commands;
+using Microsoft.VisualStudio.Extensibility.Shell;
+using Microsoft.VisualStudio.Extensibility.VSSdkCompatibility;
+using Microsoft.VisualStudio.Threading;
 using Newtonsoft.Json;
 using VsColorList.Helpers;
 
 namespace VsColorList
 {
-    [Command(0x0100)]
-    internal sealed class VsColorListCommand : BaseCommand<VsColorListCommand>
+    [VisualStudioContribution]
+    internal sealed class VsColorListCommand : Command
     {
-        protected override async Task ExecuteAsync(OleMenuCmdEventArgs e)
+        private readonly AsyncServiceProviderInjection<SVsColorThemeService, IVsColorThemeService> colorThemeService;
+        private readonly JoinableTaskFactory joinableTaskFactory;
+
+        public VsColorListCommand(
+            AsyncServiceProviderInjection<SVsColorThemeService, IVsColorThemeService> colorThemeService,
+            JoinableTaskFactory joinableTaskFactory)
         {
-            await VS.StatusBar.ShowProgressAsync("Getting colors for all Visual Studio themes", 1, 2);
+            this.colorThemeService = colorThemeService;
+            this.joinableTaskFactory = joinableTaskFactory;
+        }
 
-            var colors = ThemeColorExtractor.GetAllThemeColors();
+        public override CommandConfiguration CommandConfiguration => new(displayName: "Export Visual Studio Theme Colors")
+        {
+            Placements = [CommandPlacement.KnownPlacements.ExtensionsMenu],
+            Icon = new(ImageMoniker.KnownValues.Extension, IconSettings.IconAndText),
+        };
 
-            await VS.StatusBar.ShowProgressAsync("Writing colors to Excel and JSON", 2, 2);
+        public override async Task ExecuteCommandAsync(IClientContext context, CancellationToken cancellationToken)
+        {
+            await this.joinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
 
-            var filePath = ExcelHelper.WriteToExcel(colors);
-            var json = JsonConvert.SerializeObject(colors, Formatting.Indented);
-            File.WriteAllText(Path.ChangeExtension(filePath, "json"), json);
+            var service = await this.colorThemeService.GetServiceAsync();
+            var colors = ThemeColorExtractor.GetAllThemeColors(service);
 
-            await VS.MessageBox.ShowAsync(filePath);
+            var filePath = await Task.Run(() =>
+            {
+                var excelPath = ExcelHelper.WriteToExcel(colors);
+                var json = JsonConvert.SerializeObject(colors, Formatting.Indented);
+                File.WriteAllText(Path.ChangeExtension(excelPath, "json"), json);
+
+                return excelPath;
+            }, cancellationToken);
+
+            await this.Extensibility.Shell().ShowPromptAsync(
+                $"Theme colors exported to {filePath}",
+                PromptOptions.OK,
+                cancellationToken);
         }
     }
 }
