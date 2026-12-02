@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.VisualStudio.Sdk.Build/18.12.1603">
+<Project Sdk="Microsoft.VisualStudio.Sdk.Build/18.11.1098">
   <PropertyGroup>
     <TargetFrameworks>vs17_14;vs18_12</TargetFrameworks>
     <ExtensionType>VSSDK+VisualStudio.Extensibility</ExtensionType>
