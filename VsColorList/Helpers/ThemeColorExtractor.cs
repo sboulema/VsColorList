@@ -1,19 +1,16 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using Microsoft.VisualStudio.Shell;
 
 namespace VsColorList.Helpers
 {
     public static class ThemeColorExtractor
     {
-        public static List<Models.ColorItem> GetAllThemeColors()
+        public static List<Models.ColorItem> GetAllThemeColors(IVsColorThemeService service)
         {
-            var service = ServiceProvider.GlobalProvider.GetService(typeof(SVsColorThemeService)) as IVsColorThemeService;
-
             if (service == null)
             {
-                throw new InvalidOperationException("The Visual Studio color theme service is unavailable.");
+                throw new ArgumentNullException(nameof(service));
             }
 
             var colors = new Dictionary<string, Models.ColorItem>();
