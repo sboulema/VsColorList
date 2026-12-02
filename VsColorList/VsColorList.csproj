@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.VisualStudio.Sdk.Build/18.11.1098">
+﻿<Project Sdk="Microsoft.VisualStudio.Sdk.Build/18.11.1098">
 	<PropertyGroup>
 		<TargetFrameworks>vs17_14;vs18_11</TargetFrameworks>
 		<ExtensionType>VSSDK+VisualStudio.Extensibility</ExtensionType>
@@ -8,12 +8,22 @@
 		<RootNamespace>VsColorList</RootNamespace>
 		<AssemblyName>VsColorList</AssemblyName>
 	</PropertyGroup>
+	
 	<ItemGroup>
 		<Reference Include="Microsoft.VisualStudio.Interop">
 			<HintPath>$(DevEnvDir)PublicAssemblies\Microsoft.VisualStudio.Interop.dll</HintPath>
 			<Private>false</Private>
 		</Reference>
 	</ItemGroup>
+
+	<ItemGroup>
+		<EmbeddedResource Include="ToolWindows\ShellColorsControl.xaml">
+			<LogicalName>VsColorList.ToolWindows.ShellColorsControl.xaml</LogicalName>
+			<Generator>MSBuild:Compile</Generator>
+		</EmbeddedResource>
+		<Page Remove="ToolWindows\ShellColorsControl.xaml" />
+	</ItemGroup>
+	
 	<ItemGroup>
 		<PackageReference Include="ClosedXML" Version="0.104.2" />
 	</ItemGroup>

@@ -1,0 +1,209 @@
+<html>
+  <head>
+    <title>VS Color List</title>
+    <link rel="icon" type="image/png" href="ColorPalette.png" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.4/css/bulma.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/tabulator-tables/dist/css/tabulator_bulma.min.css">
+    <script src="https://kit.fontawesome.com/40e1534a8b.js" crossorigin="anonymous"></script>
+  </head>
+
+  <body style="height:100%">
+    <nav class="navbar has-shadow" style="background: linear-gradient(195deg, rgb(237, 236, 255) 15%, rgb(220, 212, 246) 70%)">
+      <div class="navbar-brand">
+        <a class="navbar-item" href="/">
+          <img src="ColorPalette256.png" height="28">
+        </a>
+
+        <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false" data-target="navMenu">
+          <span aria-hidden="true"></span>
+          <span aria-hidden="true"></span>
+          <span aria-hidden="true"></span>
+          <span aria-hidden="true"></span>
+        </a>
+      </div>
+
+      <div id="navMenu" class="navbar-menu">
+        <div class="navbar-start">
+          <a class="navbar-item" href="/">
+            VS2022
+          </a>
+        </div>
+
+        <div class="navbar-end">
+          <a class="navbar-item" href="https://bulma.io">
+            <img
+              src="https://bulma.io/assets/images/made-with-bulma.png"
+              alt="Made with Bulma"
+              width="128"
+              height="24">
+          </a>
+
+          <a class="navbar-item" href="https://github.com/sboulema/VsColorList">
+            <span class="icon">
+              <i class="fab fa-github"></i>
+            </span>
+            <span>
+              GitHub
+            </span>
+          </a>
+        </div>
+      </div>
+    </nav>
+
+    <div class="container is-fluid">
+      <section class="hero">
+        <div class="hero-body">
+          <p class="title">
+            Visual Studio's Color List
+          </p>
+          <p class="subtitle">
+            The themed colors contained within Visual Studio
+          </p>
+        </div>
+      </section>
+
+      <div id="color-table" class="table is-narrow is-bordered"></div>
+    </div>
+
+    <script type="text/javascript" src="https://unpkg.com/tabulator-tables/dist/js/tabulator.min.js"></script>
+
+    <script>
+      var rgbColorFormatter = function (cell) {
+        var cellValue = cell.getValue();
+
+        if (cellValue == "0, 0, 0, 0") {
+          cell.getElement().style.background = "repeating-conic-gradient(#ccc 0% 25%, #fff 0% 50%) 0 0 / 20px 22px";
+        } else {
+          cell.getElement().style.backgroundColor = this.sanitizeHTML(`rgb(${cell.getValue()})`);
+        }
+
+	      return "";
+      }
+
+      var rgbHexFormatter = function (cell) {
+        var rgb = cell.getValue().split(",")
+        return "#" + ((1 << 24) + (parseInt(rgb[0].trim()) << 16) + (parseInt(rgb[1].trim()) << 8) + parseInt(rgb[2].trim())).toString(16).slice(1).toUpperCase();
+      }
+
+      var notesMutator = function(value, data, type, params, component) {
+        var vsColorNotes = JSON.parse(window.localStorage.getItem("VsColorNotes"));
+
+        if (vsColorNotes == undefined) {
+          return;
+        }
+
+        return vsColorNotes[`${data.Type}.${data.Name}`];
+      }
+
+      var table = new Tabulator("#color-table", {
+        height: "70%",
+        layout: "fitDataStretch",
+        groupBy: "Type",
+        groupHeader: function(value, count, data, group) {
+          group.getElement().style.backgroundColor = "rgb(220, 212, 246)";
+          return value;
+        },
+        index: "Index",
+        columns: [
+          {
+            title: "Name",
+            field: "Name",
+            headerFilter: "input",
+          },
+          {
+            title: "Light",
+            field: "Colors.light",
+            formatter: rgbColorFormatter,
+          },
+          {
+            title: "Dark",
+            field: "Colors.dark",
+            formatter: rgbColorFormatter,
+          },
+          {
+            title: "Blue",
+            field: "Colors.blue",
+            formatter: rgbColorFormatter,
+          },
+          {
+            title: "Light Hex",
+            field: "Colors.light",
+            formatter: rgbHexFormatter,
+            headerFilter: "input",
+          },
+          {
+            title: "Dark Hex",
+            field: "Colors.dark",
+            formatter: rgbHexFormatter,
+            headerFilter: "input",
+          },
+          {
+            title: "Blue Hex",
+            field: "Colors.blue",
+            formatter: rgbHexFormatter,
+            headerFilter: "input",
+          },
+          {
+            title: "Light RGB",
+            field: "Colors.light",
+            headerFilter: "input",
+          },
+          {
+            title: "Dark RGB",
+            field: "Colors.dark",
+            headerFilter: "input",
+          },
+          {
+            title: "Blue RGB",
+            field: "Colors.blue",
+            headerFilter: "input",
+          },
+          {
+            title: "Type",
+            field: "Type",
+            visible: false,
+          },
+          {
+            title: "Notes",
+            field: "Notes",
+            editor: "input",
+            headerFilter: "input",
+            mutatorData: notesMutator,
+          },
+        ],
+      });
+
+      table.on("tableBuilt", function() {
+        table.setData("VsColorList.VS2022.json");
+      });
+
+      table.on("cellEdited", function(cell) {
+        var rowData = cell.getRow().getData();
+        var vsColorNotes = JSON.parse(window.localStorage.getItem("VsColorNotes"));
+
+        if (vsColorNotes == undefined) {
+          vsColorNotes = {};
+        }
+
+        vsColorNotes[`${rowData.Type}.${rowData.Name}`] = cell.getValue();
+        window.localStorage.setItem("VsColorNotes", JSON.stringify(vsColorNotes));
+      });
+    </script>
+
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+          const $navbarBurgers = Array.prototype.slice.call(document.querySelectorAll('.navbar-burger'), 0);
+          if ($navbarBurgers.length > 0) {
+              $navbarBurgers.forEach(el => {
+                  el.addEventListener('click', () => {
+                      const target = el.dataset.target;
+                      const $target = document.getElementById(target);
+                      el.classList.toggle('is-active');
+                      $target.classList.toggle('is-active');
+                  });
+              });
+          }
+      });
+    </script>
+  </body>
+</html>
