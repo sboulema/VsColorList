@@ -1,78 +1,64 @@
-﻿using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
-using Community.VisualStudio.Toolkit;
+
+using Microsoft.Internal.VisualStudio.Shell.Interop;
+using Microsoft.VisualStudio.Extensibility;
+using Microsoft.VisualStudio.Extensibility.Commands;
+using Microsoft.VisualStudio.Extensibility.Shell;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Threading;
 using Newtonsoft.Json;
+using System;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using VsColorList.Helpers;
 
 namespace VsColorList
 {
-    [Command(0x0100)]
-    internal sealed class VsColorListCommand : BaseCommand<VsColorListCommand>
+    [VisualStudioContribution]
+    internal sealed class VsColorListCommand : Command
     {
-        protected override async Task ExecuteAsync(OleMenuCmdEventArgs e)
+        private readonly JoinableTaskFactory joinableTaskFactory;
+
+        public VsColorListCommand(JoinableTaskFactory joinableTaskFactory)
         {
-            var tempBackupPath = await SettingsHelper.Export();
+            this.joinableTaskFactory = joinableTaskFactory;
+        }
 
-            // Light
-            await VS.StatusBar.ShowProgressAsync("Getting Light theme colors", 1, 5);
-            await SettingsHelper.Import("Light.vssettings");
-            var lightVsBrushList = ColorListHelper.GetVsBrushColorList("light");
-            var lightVsColorList = ColorListHelper.GetVsColorList("light");
-            var lightEnvironmentColorList = ColorListHelper.GetEnvironmentColorList("light");
-            var lightClassificationList = await ColorListHelper.GetClassificationColorList("light");
+        public override CommandConfiguration CommandConfiguration => new(displayName: "Export Visual Studio Theme Colors")
+        {
+            Placements = [CommandPlacement.KnownPlacements.ExtensionsMenu],
+            Icon = new(ImageMoniker.KnownValues.ColorPalette, IconSettings.IconAndText),
+        };
 
-            // Dark
-            await VS.StatusBar.ShowProgressAsync("Getting Dark theme colors", 2, 5);
-            await SettingsHelper.Import("Dark.vssettings");
-            var darkVsBrushList = ColorListHelper.GetVsBrushColorList("dark");
-            var darkVsColorList = ColorListHelper.GetVsColorList("dark");
-            var darkEnvironmentColorList = ColorListHelper.GetEnvironmentColorList("dark");
-            var darkClassificationList = await ColorListHelper.GetClassificationColorList("dark");
+        public override async Task ExecuteCommandAsync(
+            IClientContext context,
+            CancellationToken cancellationToken)
+        {
+            await this.joinableTaskFactory.SwitchToMainThreadAsync(cancellationToken);
 
-            // Blue
-            await VS.StatusBar.ShowProgressAsync("Getting Blue theme colors", 3, 5);
-            await SettingsHelper.Import("Blue.vssettings");
-            var blueVsBrushList = ColorListHelper.GetVsBrushColorList("blue");
-            var blueVsColorList = ColorListHelper.GetVsColorList("blue");
-            var blueEnvironmentColorList = ColorListHelper.GetEnvironmentColorList("blue");
-            var blueClassificationList = await ColorListHelper.GetClassificationColorList("blue");
+            var service = ServiceProvider.GlobalProvider
+                .GetService(typeof(SVsColorThemeService)) as IVsColorThemeService;
 
-            await SettingsHelper.Import(tempBackupPath);
+            if (service is null)
+            {
+                throw new InvalidOperationException("Could not retrieve IVsColorThemeService.");
+            }
 
-            // VS Brushes
-            var vsBrushesList = ColorListHelper
-                .CombineColorLists(lightVsBrushList, darkVsBrushList, blueVsBrushList);
+            var colors = ThemeColorExtractor.GetAllThemeColors(service);
 
-            // VS Colors
-            var vsColorsList = ColorListHelper
-                .CombineColorLists(lightVsColorList, darkVsColorList, blueVsColorList);
+            var filePath = await Task.Run(() =>
+            {
+                var excelPath = ExcelHelper.WriteToExcel(colors);
+                var json = JsonConvert.SerializeObject(colors, Formatting.Indented);
+                File.WriteAllText(Path.ChangeExtension(excelPath, "json"), json);
 
-            // Environment Colors
-            var environmentColorsList = ColorListHelper
-                .CombineColorLists(lightEnvironmentColorList, darkEnvironmentColorList, blueEnvironmentColorList);
+                return excelPath;
+            }, cancellationToken);
 
-            // Classification Colors
-            var classificationColorsList = ColorListHelper
-                .CombineColorLists(lightClassificationList, darkClassificationList, blueClassificationList);
-
-            // Write to Excel
-            await VS.StatusBar.ShowProgressAsync("Writing colors to Excel file", 4, 5);
-            var filePath = ExcelHelper
-                .WriteToExcel(vsBrushesList, vsColorsList, environmentColorsList, classificationColorsList);
-
-            // Write to JSON
-            await VS.StatusBar.ShowProgressAsync("Writing colors to JSON file", 5, 5);
-            var json = JsonConvert
-                .SerializeObject(
-                    vsBrushesList
-                        .Concat(vsColorsList)
-                        .Concat(environmentColorsList)
-                        .Concat(classificationColorsList));
-            File.WriteAllText(Path.ChangeExtension(filePath, "json"), json);
-
-            await VS.MessageBox.ShowAsync(filePath);
+            await this.Extensibility.Shell().ShowPromptAsync(
+                $"Theme colors exported to {filePath}",
+                PromptOptions.OK,
+                cancellationToken);
         }
     }
 }
