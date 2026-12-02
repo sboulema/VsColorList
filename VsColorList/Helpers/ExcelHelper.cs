@@ -1,19 +1,16 @@
-﻿using ClosedXML.Excel;
+using ClosedXML.Excel;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using VsColorList.Models;
 
 namespace VsColorList.Helpers
 {
     public static class ExcelHelper
     {
-        public static string WriteToExcel(
-            List<ColorItem> vsBrushesList,
-            List<ColorItem> vsColors,
-            List<ColorItem> environmentColors,
-            List<ColorItem> classificationColors)
+        public static string WriteToExcel(List<ColorItem> colors)
         {
             var path = Path.Combine(Path.GetTempPath(), "VsColorList") + ".xlsx";
 
@@ -24,11 +21,7 @@ namespace VsColorList.Helpers
 
             using (var workbook = new XLWorkbook())
             {
-                AddWorkSheet(workbook, vsBrushesList, "VsBrushes");
-                AddWorkSheet(workbook, environmentColors, "EnvironmentColors");
-                AddWorkSheet(workbook, vsColors, "VsColors");
-                AddWorkSheet(workbook, classificationColors, "ClassificationColors");
-
+                AddWorkSheet(workbook, colors, "ThemeColors");
                 workbook.SaveAs(path);
             }
 
@@ -37,106 +30,56 @@ namespace VsColorList.Helpers
 
         private static void AddWorkSheet(IXLWorkbook workbook, List<ColorItem> colors, string title)
         {
-            // Add a new worksheet to the empty workbook
             var worksheet = workbook.Worksheets.Add(title);
+            var themes = colors
+                .SelectMany(color => color.Colors.Keys)
+                .Distinct()
+                .OrderBy(theme => theme)
+                .ToList();
 
-            //Add the headers
-            AddHeaderRow(worksheet);
+            worksheet.Cell(1, 1).Value = "Name";
+            worksheet.Cell(1, 2).Value = "Value type";
+            worksheet.Cell(1, 3).Value = "Category";
 
-            for (var i = 0; i < colors.Count; i++)
+            for (var i = 0; i < themes.Count; i++)
             {
-                AddRow(worksheet, colors[i], i + 2);
+                worksheet.Cell(1, i + 4).Value = themes[i];
+            }
+
+            worksheet.Row(1).Style.Font.Bold = true;
+            worksheet.Row(1).SetAutoFilter();
+
+            for (var row = 0; row < colors.Count; row++)
+            {
+                var color = colors[row];
+                var excelRow = row + 2;
+
+                worksheet.Cell(excelRow, 1).Value = color.Name;
+                worksheet.Cell(excelRow, 2).Value = color.Type;
+                worksheet.Cell(excelRow, 3).Value = color.Category.HasValue ? color.Category.Value.ToString() : string.Empty;
+
+                for (var column = 0; column < themes.Count; column++)
+                {
+                    Color value;
+
+                    if (!color.Colors.TryGetValue(themes[column], out value))
+                    {
+                        continue;
+                    }
+
+                    var cell = worksheet.Cell(excelRow, column + 4);
+                    cell.Value = ToHexARGB(value);
+                    cell.Style.Fill.PatternType = XLFillPatternValues.Solid;
+                    cell.Style.Fill.BackgroundColor = XLColor.FromArgb(value.ToArgb());
+                }
             }
 
             worksheet.Columns().AdjustToContents();
         }
 
-        private static void AddHeaderRow(IXLWorksheet worksheet)
+        private static string ToHexARGB(Color color)
         {
-            worksheet.Cell(1, 1).Value = "Key";
-            worksheet.Cell(1, 2).Value = "Light";
-            worksheet.Cell(1, 3).Value = "Dark";
-            worksheet.Cell(1, 4).Value = "Blue";
-            worksheet.Cell(1, 5).Value = "Light Hex ARGB";
-            worksheet.Cell(1, 6).Value = "Dark Hex ARGB";
-            worksheet.Cell(1, 7).Value = "Blue Hex ARGB";
-            worksheet.Cell(1, 8).Value = "Light RGB";
-            worksheet.Cell(1, 9).Value = "Dark RGB";
-            worksheet.Cell(1, 10).Value = "Blue RGB";
-            worksheet.Cell(1, 11).Value = "Category";
-            worksheet.Cell(1, 12).Value = "Key Type";
-
-            worksheet.Row(1).Style.Font.Bold = true;
-            worksheet.Row(1).SetAutoFilter();
-        }
-
-        private static void AddRow(IXLWorksheet worksheet, ColorItem colorItem, int row)
-        {
-            worksheet.Cell(row, 1).Value = GetIdentifier(colorItem);
-
-            worksheet.Cell(row, 2).Style.Fill.PatternType = XLFillPatternValues.Solid;
-            worksheet.Cell(row, 2).Style.Fill.BackgroundColor = ToXLColor(colorItem.Colors["light"]);
-
-            worksheet.Cell(row, 3).Style.Fill.PatternType = XLFillPatternValues.Solid;
-            worksheet.Cell(row, 3).Style.Fill.BackgroundColor = ToXLColor(colorItem.Colors["dark"]);
-
-            worksheet.Cell(row, 4).Style.Fill.PatternType = XLFillPatternValues.Solid;
-            worksheet.Cell(row, 4).Style.Fill.BackgroundColor = ToXLColor(colorItem.Colors["blue"]);
-
-            worksheet.Cell(row, 5).Value = ToHexARGB(colorItem.Colors["light"]);
-            worksheet.Cell(row, 6).Value = ToHexARGB(colorItem.Colors["dark"]);
-            worksheet.Cell(row, 7).Value = ToHexARGB(colorItem.Colors["blue"]);
-
-            worksheet.Cell(row, 8).Value = ToRGB(colorItem.Colors["light"]);
-            worksheet.Cell(row, 9).Value = ToRGB(colorItem.Colors["dark"]);
-            worksheet.Cell(row, 10).Value = ToRGB(colorItem.Colors["blue"]);
-
-            worksheet.Cell(row, 11).Value = ToCategoryName(colorItem.Category);
-
-            worksheet.Cell(row, 12).Value = colorItem.KeyType.ToString();
-        }
-
-        private static string ToHexARGB(Color color) => $"#{color.A:X2}{color.R:X2}{color.G:X2}{color.B:X2}";
-
-        private static string ToRGB(Color color) => $"{color.R},{color.G},{color.B}";
-
-        private static XLColor ToXLColor(Color color) => XLColor.FromArgb(color.ToArgb());
-
-        private static string ToCategoryName(Guid? guid)
-        {
-            switch (guid.ToString())
-            {
-                case "5d42b198-efca-431c-92aa-8b595d0d39c2":
-                    return "User Notifications";
-                case "624ed9c3-bdfd-41fa-96c3-7c824ea32e3d":
-                    return "Environment";
-                case "0cd5aa2b-ef23-4997-80b5-7d0e8fe5b312":
-                    return "Graph Document Colors";
-                case "92d153ee-57d7-431f-a739-0931ca3f7f70":
-                    return "Cider";
-                case "92ecf08e-8b13-4cf4-99e9-ae2692382185":
-                    return "Tree View";
-                case "f1095fad-881f-45f1-8580-589e10325eb8":
-                    return "Search Control";
-                case "4aff231b-f28a-44f0-a66b-1beeb17cb920":
-                    return "Team Explorer";
-                case "2138d120-456d-425e-80b5-88d2401fca23":
-                    return "Work Item Editor";
-                case "b239f458-9f75-4376-959b-4d48b89337f4":
-                    return "Manifest Designer";
-                default:
-                    return guid.ToString();
-            }
-        }
-
-        private static string GetIdentifier(ColorItem colorItem)
-        {
-            if (colorItem.Key == null)
-            {
-                return colorItem.Name;
-            }
-
-            return colorItem.Key.ToString();
+            return "#" + color.A.ToString("X2") + color.R.ToString("X2") + color.G.ToString("X2") + color.B.ToString("X2");
         }
     }
 }
