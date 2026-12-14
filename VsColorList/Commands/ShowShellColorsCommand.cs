@@ -11,7 +11,8 @@ public class ShowShellColorsCommand : Command
 {
     public override CommandConfiguration CommandConfiguration => new("Show Shell Colors")
     {
-        Placements = [CommandPlacement.KnownPlacements.ToolsMenu]
+        Placements = [CommandPlacement.KnownPlacements.ExtensionsMenu],
+        Icon = new(ImageMoniker.KnownValues.ColorPalette, IconSettings.IconAndText),
     };
 
     public override async Task ExecuteCommandAsync(
